@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Inventario - Escuela (con Consumo y Bodega)</title>
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --accent:#3b82f6;
+      --muted:#6b7280;
+      --danger:#ef4444;
+      --success:#10b981;
+      --glass: rgba(255,255,255,0.6);
+      --shadow: 0 6px 18px rgba(15,23,42,0.06);
+      --radius:12px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#ffffff);}
+    .app{display:flex;min-height:100vh;gap:24px;padding:28px;align-items:flex-start;}
+
+    /* Sidebar */
+    .sidebar{width:260px;background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;}
+    .brand{display:flex;gap:12px;align-items:center;}
+    .brand .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#60a5fa);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;}
+    .menu{display:flex;flex-direction:column;gap:8px;margin-top:8px;}
+    .menu button{text-align:left;padding:10px 12px;border-radius:10px;border:0;background:transparent;cursor:pointer;font-weight:600;color:#111827;}
+    .menu button.active{background:linear-gradient(90deg, rgba(59,130,246,0.12), rgba(96,165,250,0.06));}
+
+    /* Main */
+    .main{flex:1;display:flex;flex-direction:column;gap:18px;}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+    .card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:18px;}
+
+    /* Form and inputs */
+    form .row{display:flex;gap:8px;margin-bottom:8px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type="text"], input[type="number"], input[type="date"], select{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ee;background:transparent;}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:700;}
+    .btn-primary{background:var(--accent);color:white}
+    .btn-ghost{background:transparent;border:1px solid #e6e9ee}
+    .btn-danger{background:var(--danger);color:white}
+    .small{font-size:13px;padding:8px 10px}
+
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #f1f5f9;text-align:left;font-size:14px}
+    th{color:var(--muted);font-weight:700;font-size:13px}
+    .right{text-align:right}
+    .muted{color:var(--muted)}
+
+    .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px}
+    .login-card{width:420px;background:var(--card);border-radius:14px;padding:22px;box-shadow:var(--shadow)}
+    .hide{display:none}
+
+    @media (max-width:1000px){
+      .grid{grid-template-columns:1fr}
+      .sidebar{display:none}
+      .app{padding:16px}
+    }
+
+    /* small helpers */
+    .flex-row{display:flex;gap:8px;align-items:center}
+    .tile{padding:10px;border-radius:10px;background:linear-gradient(180deg,var(--glass),white);box-shadow:var(--shadow)}
+    .small-muted{font-size:12px;color:var(--muted)}
+    .danger-text{color:var(--danger);font-weight:700}
+  </style>
+</head>
+<body>
+  <!-- LOGIN -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div>
+          <div style="font-weight:800;font-size:18px">Inventario - Escuela</div>
+          <div class="muted" style="font-size:13px">Inicia sesión para continuar</div>
+        </div>
+        <div class="logo" style="width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#60a5fa);display:flex;align-items:center;justify-content:center;color:white;font-weight:700">IE</div>
+      </div>
+
+      <form id="loginForm">
+        <label>Usuario</label>
+        <input id="loginUser" type="text" required placeholder="admin" />
+        <label>Contraseña</label>
+        <input id="loginPass" type="password" required placeholder="password123" />
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <button type="submit" class="btn btn-primary">Iniciar sesión</button>
+          <button type="button" id="btnResetDemo" class="btn btn-ghost small">Restablecer demo</button>
+        </div>
+        <div id="loginError" class="muted" style="margin-top:12px;color:var(--danger);display:none"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="appView" class="app hide" >
+    <aside class="sidebar card">
+      <div class="brand">
+        <div class="logo">IE</div>
+        <div>
+          <h1>Inventario PASE</h1>
+          <div class="muted" style="font-size:13px">Programa de alimentación escolar</div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px" class="muted">Menú</div>
+      <div class="menu">
+        <button id="menu_add" class="active">Ingreso de productos</button>
+        <button id="menu_consumo">Consumo diario</button>
+        <button id="menu_existencia">Existencia en bodega</button>
+        <button id="menu_reportes">Reportes</button>
+        <button id="menu_calc">Calculadora</button>
+      </div>
+
+      <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
+        <div class="muted" style="font-size:13px">Usuario</div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div id="ui_username" style="font-weight:700">—</div>
+            <div class="muted small" id="ui_role">Administrador</div>
+          </div>
+          <div>
+            <button id="btnLogout" class="btn btn-ghost small">Cerrar sesión</button>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div style="display:flex;gap:12px;align-items:center">
+          <input id="globalSearch" type="text" placeholder="Buscar producto..." style="padding:10px;border-radius:10px;border:1px solid #e6e9ee;width:320px" />
+          <div class="muted">Total productos: <span id="totalProducts">0</span></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="muted">Sesión: <strong id="topUser">—</strong></div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <!-- Left column: panels -->
+        <div id="leftColumn">
+          <!-- PANEL: ADD PRODUCT -->
+          <div id="panel_add" class="card section">
+            <h3 style="margin-top:0">Agregar / Ingresar producto</h3>
+            <form id="productForm">
+              <div class="row">
+                <div style="flex:1">
+                  <label>Nombre del producto</label>
+                  <input id="pName" type="text" required placeholder="Arroz, Frijol..." />
+                </div>
+                <div style="width:140px">
+                  <label>Fecha</label>
+                  <input id="pDate" type="date" required />
+                </div>
+              </div>
+
+              <div class="row">
+                <div style="width:140px">
+                  <label>Cantidad (unidades)</label>
+                  <input id="pQty" type="number" min="0" step="1" required value="1" />
+                </div>
+                <div style="width:160px">
+                  <label>Precio unitario (Bs)</label>
+                  <input id="pPrice" type="number" min="0" step="0.01" required value="0.00" />
+                </div>
+                <div style="flex:1">
+                  <label>Unidad de medida</label>
+                  <select id="pUnit">
+                    <option value="unidad">Unidad</option>
+                    <option value="kg">Kg</option>
+                    <option value="g">g</option>
+                    <option value="litro">Litro</option>
+                    <option value="paquete">Paquete</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+                <button class="btn btn-primary" type="submit">Agregar ingreso</button>
+                <button type="button" id="btnClear" class="btn btn-ghost">Limpiar</button>
+                <button type="button" id="btnExportCSV" class="btn small">Exportar CSV</button>
+              </div>
+              <div class="small-muted" style="margin-top:8px">Si agregas un producto existente, se añade cantidad al stock del producto.</div>
+            </form>
+          </div>
+
+          <!-- PANEL: PRODUCTS TABLE -->
+          <div id="panel_table" class="card section" style="margin-top:12px">
+            <h3 style="margin-top:0">Productos (lista de artículos)</h3>
+            <div style="overflow:auto">
+              <table id="productsTable">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Unidad</th>
+                    <th>Cantidad</th>
+                    <th>Precio u.</th>
+                    <th>Subtotal</th>
+                    <th>Fecha</th>
+                    <th class="right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="4" class="right muted">Total valor:</td>
+                    <td id="grandTotal">0.00</td>
+                    <td></td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- PANEL: CONSUMO -->
+          <div id="panel_consumo" class="card section hide" style="margin-top:12px">
+            <h3 style="margin-top:0">Registrar consumo diario</h3>
+            <form id="consumoForm">
+              <div class="row">
+                <div style="flex:1">
+                  <label>Producto</label>
+                  <select id="consumoProduct" required></select>
+                </div>
+                <div style="width:140px">
+                  <label>Fecha</label>
+                  <input id="consumoDate" type="date" required />
+                </div>
+              </div>
+              <div class="row">
+                <div style="width:160px">
+                  <label>Cantidad a consumir</label>
+                  <input id="consumoQty" type="number" min="0" step="1" required value="1" />
+                </div>
+                <div style="flex:1">
+                  <label>Nota (opcional)</label>
+                  <input id="consumoNote" type="text" placeholder="Ej: Reparto comedor N°1" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+                <button class="btn btn-primary" type="submit">Registrar consumo</button>
+                <button type="button" id="btnClearConsumo" class="btn btn-ghost">Limpiar</button>
+                <button type="button" id="btnExportConsumosCSV" class="btn small">Exportar consumos</button>
+              </div>
+
+            </form>
+
+            <div style="margin-top:12px">
+              <h4>Historial de consumos</h4>
+              <div style="overflow:auto">
+                <table id="consumosTable">
+                  <thead>
+                    <tr><th>Producto</th><th>Cantidad</th><th>Fecha</th><th>Nota</th><th class="right">Acción</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANEL: EXISTENCIA (hidden by default) -->
+          <div id="panel_existencia" class="card section hide" style="margin-top:12px">
+            <h3 style="margin-top:0">Existencia en bodega</h3>
+            <div class="muted small-muted">Stock actual calculado como: Ingresos - Consumos</div>
+            <div style="margin-top:10px;overflow:auto">
+              <table id="existenciaTable">
+                <thead>
+                  <tr><th>Producto</th><th>Unidad</th><th>Stock actual</th><th>Precio u.</th><th>Valor stock</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right column: resumen, reportes, calculadora -->
+        <aside>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div class="muted">Saldo en sistema</div>
+                <div style="font-weight:800;font-size:18px">Bs <span id="ui_total_value">0.00</span></div>
+              </div>
+              <div>
+                <div class="muted">Productos</div>
+                <div style="font-weight:700;font-size:18px" id="ui_total_count">0</div>
+              </div>
+            </div>
+
+            <hr style="border:none;height:1px;background:#f1f5f9;margin:12px 0" />
+
+            <div class="muted" style="font-size:13px">Reportes</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+              <div>
+                <label>Mes</label>
+                <input id="reportMonth" type="month" />
+              </div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button id="btnGenMonthly" class="btn btn-primary">Generar mensual</button>
+                <button id="btnGenAnnual" class="btn small">Anual</button>
+              </div>
+
+              <div style="margin-top:12px;display:flex;gap:8px">
+                <button id="btnExportReportCSV" class="btn btn-ghost small">Exportar reporte CSV</button>
+                <button id="btnClearAll" class="btn btn-danger small">Eliminar todo</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="reportCard" class="card" style="margin-top:12px;display:none">
+            <h3 style="margin-top:0">Reporte</h3>
+            <div id="reportContent" style="font-size:14px;color:#111827"></div>
+          </div>
+
+          <!-- Calculadora -->
+          <div id="panel_calc" class="card section hide" style="margin-top:12px">
+            <h3 style="margin-top:0">Calculadora de conversiones</h3>
+            <div class="row">
+              <div style="flex:1">
+                <label>Monto</label>
+                <input id="convValue" type="number" placeholder="Cantidad" />
+              </div>
+              <div style="flex:1">
+                <label>Origen</label>
+                <select id="convFrom">
+                  <option value="kg">Kg</option>
+                  <option value="g">Gramos</option>
+                  <option value="lb">Libras</option>
+                  <option value="quintal">Quintal (100 kg)</option>
+                </select>
+              </div>
+              <div style="flex:1">
+                <label>Destino</label>
+                <select id="convTo">
+                  <option value="kg">Kg</option>
+                  <option value="g">Gramos</option>
+                  <option value="lb">Libras</option>
+                  <option value="quintal">Quintal (100 kg)</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+              <button id="btnConvert" class="btn btn-primary">Convertir</button>
+              <div id="convResult" class="muted" style="font-weight:700"></div>
+            </div>
+            <div style="margin-top:8px" class="small-muted">Nota: quintal usado = 100 kg (métrico).</div>
+          </div>
+
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    /*******************************
+     *  STORAGE KEYS & UTILITIES
+     *******************************/
+    const KEY_USERS = 'inventario_users_v2';
+    const KEY_PRODUCTS = 'inventario_products_v2';
+    const KEY_CONSUMOS = 'inventario_consumos_v2';
+    const KEY_SESSION = 'inventario_session_v2';
+
+    const byId = id => document.getElementById(id);
+
+    function getUsers(){ const raw = localStorage.getItem(KEY_USERS); return raw ? JSON.parse(raw) : []; }
+    function saveUsers(u){ localStorage.setItem(KEY_USERS, JSON.stringify(u)); }
+
+    function getProducts(){ const raw = localStorage.getItem(KEY_PRODUCTS); return raw ? JSON.parse(raw) : []; }
+    function saveProducts(p){ localStorage.setItem(KEY_PRODUCTS, JSON.stringify(p)); }
+
+    function getConsumos(){ const raw = localStorage.getItem(KEY_CONSUMOS); return raw ? JSON.parse(raw) : []; }
+    function saveConsumos(c){ localStorage.setItem(KEY_CONSUMOS, JSON.stringify(c)); }
+
+    function setSession(user){ localStorage.setItem(KEY_SESSION, JSON.stringify({user, ts:Date.now()})); }
+    function clearSession(){ localStorage.removeItem(KEY_SESSION); }
+    function getSession(){ const raw = localStorage.getItem(KEY_SESSION); return raw ? JSON.parse(raw) : null; }
+
+    function ensureDemoUser(){
+      let users = getUsers();
+      if(!users || users.length === 0){
+        users = [{user:'admin', pass:'password123'}];
+        saveUsers(users);
+      }
+    }
+
+    function uid(){ return 'id-' + Math.random().toString(36).slice(2,9); }
+    function formatCurrency(v){ return Number(v).toLocaleString('es-ES', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+    function todayStr(){ return new Date().toISOString().slice(0,10); }
+
+    /*******************************
+     *  UI REFS
+     *******************************/
+    const loginView = byId('loginView'), appView = byId('appView');
+    const loginForm = byId('loginForm'), loginUser = byId('loginUser'), loginPass = byId('loginPass'), loginError = byId('loginError');
+    const ui_username = byId('ui_username'), topUser = byId('topUser'), ui_total_value = byId('ui_total_value'), ui_total_count = byId('ui_total_count');
+    const totalProducts = byId('totalProducts');
+
+    // Product form
+    const productForm = byId('productForm'), pName = byId('pName'), pQty = byId('pQty'), pPrice = byId('pPrice'), pUnit = byId('pUnit'), pDate = byId('pDate');
+    const productsTableBody = document.querySelector('#productsTable tbody'), grandTotalEl = byId('grandTotal');
+
+    // Consumo
+    const consumoForm = byId('consumoForm'), consumoProduct = byId('consumoProduct'), consumoQty = byId('consumoQty'), consumoDate = byId('consumoDate'), consumoNote = byId('consumoNote');
+    const consumosTableBody = document.querySelector('#consumosTable tbody');
+
+    // Existencia
+    const existenciaTableBody = document.querySelector('#existenciaTable tbody');
+
+    // Reports and controls
+    const reportMonth = byId('reportMonth'), btnGenMonthly = byId('btnGenMonthly'), btnGenAnnual = byId('btnGenAnnual'), reportCard = byId('reportCard'), reportContent = byId('reportContent');
+    const btnExportReportCSV = byId('btnExportReportCSV'), btnExportCSV = byId('btnExportCSV'), btnExportConsumosCSV = byId('btnExportConsumosCSV');
+
+    // Buttons
+    const btnLogout = byId('btnLogout'), btnClearAll = byId('btnClearAll'), btnClear = byId('btnClear'), globalSearch = byId('globalSearch');
+
+    // Calculator
+    const convValue = byId('convValue'), convFrom = byId('convFrom'), convTo = byId('convTo'), btnConvert = byId('btnConvert'), convResult = byId('convResult');
+
+    /*******************************
+     *  INIT
+     *******************************/
+    ensureDemoUser();
+
+    function init(){
+      const session = getSession();
+      if(session){ showApp(session.user); } else { showLogin(); }
+
+      pDate.value = todayStr();
+      consumoDate.value = todayStr();
+
+      // listeners
+      loginForm.addEventListener('submit', handleLogin);
+      document.getElementById('btnResetDemo').addEventListener('click', resetDemo);
+      productForm.addEventListener('submit', handleAddProduct);
+      consumoForm.addEventListener('submit', handleAddConsumo);
+      btnLogout.addEventListener('click', handleLogout);
+      btnGenMonthly.addEventListener('click', generateMonthlyReport);
+      btnGenAnnual.addEventListener('click', generateAnnualReport);
+      btnExportReportCSV.addEventListener('click', exportReportCSV);
+      byId('btnExportCSV').addEventListener('click', exportProductsCSV);
+      byId('btnExportConsumosCSV').addEventListener('click', exportConsumosCSV);
+      btnClearAll.addEventListener('click', clearAllData);
+      btnClear.addEventListener('click', () => productForm.reset());
+      byId('btnClearConsumo').addEventListener('click', () => consumoForm.reset());
+      globalSearch.addEventListener('input', () => { renderProducts(); renderExistencia(); renderConsumos(); });
+      document.getElementById('menu_add').addEventListener('click', ()=>showPanel('panel_add'));
+      document.getElementById('menu_consumo').addEventListener('click', ()=>showPanel('panel_consumo'));
+      document.getElementById('menu_existencia').addEventListener('click', ()=>showPanel('panel_existencia'));
+      document.getElementById('menu_reportes').addEventListener('click', ()=>showPanel('panel_reportes'));
+      document.getElementById('menu_calc').addEventListener('click', ()=>showPanel('panel_calc'));
+      btnConvert.addEventListener('click', handleConvert);
+
+      renderProducts();
+      renderConsumos();
+      renderExistencia();
+      updateSummary();
+    }
+
+    function showLogin(){ loginView.classList.remove('hide'); appView.classList.add('hide'); }
+    function showApp(user){ loginView.classList.add('hide'); appView.classList.remove('hide'); ui_username.innerText = user; topUser.innerText = user; }
+
+    /*******************************
+     *  LOGIN
+     *******************************/
+    function handleLogin(e){
+      e.preventDefault();
+      const u = loginUser.value.trim(), p = loginPass.value;
+      const users = getUsers();
+      const found = users.find(x => x.user === u && x.pass === p);
+      if(found){ setSession(u); loginError.style.display = 'none'; showApp(u); loginForm.reset(); renderProducts(); renderConsumos(); renderExistencia(); updateSummary(); }
+      else { loginError.innerText = 'Usuario o contraseña incorrectos'; loginError.style.display = 'block'; }
+    }
+    function resetDemo(){ if(!confirm('Restablecer demo (usuarios y datos). ¿Continuar?')) return; localStorage.removeItem(KEY_USERS); localStorage.removeItem(KEY_PRODUCTS); localStorage.removeItem(KEY_CONSUMOS); localStorage.removeItem(KEY_SESSION); ensureDemoUser(); alert('Demo restablecida. Usuario: admin / password123'); location.reload(); }
+    function handleLogout(){ clearSession(); showLogin(); }
+
+    /*******************************
+     *  PRODUCTS CRUD (ingresos)
+     *******************************/
+    // If product with same name+unit exists -> increase qty and optionally update price (we'll average price)
+    function handleAddProduct(e){
+      e.preventDefault();
+      const name = pName.value.trim();
+      const qty = parseInt(pQty.value||0,10);
+      const price = parseFloat(Number(pPrice.value||0));
+      const unit = pUnit.value;
+      const date = pDate.value || todayStr();
+      if(!name || qty <= 0 || price < 0){ alert('Valores inválidos'); return; }
+
+      let products = getProducts();
+      // try to find same product (case-insensitive by name+unit)
+      const existing = products.find(p => p.name.toLowerCase() === name.toLowerCase() && p.unit === unit);
+      if(existing){
+        // increase qty and adjust price by weighted average
+        const totalValueOld = existing.qty * existing.price;
+        const totalValueNew = qty * price;
+        const newQty = Number(existing.qty) + Number(qty);
+        const newPrice = newQty > 0 ? ((totalValueOld + totalValueNew) / newQty) : price;
+        existing.qty = newQty;
+        existing.price = Number(newPrice.toFixed(2));
+        existing.lastUpdated = date;
+      } else {
+        const newP = { id: uid(), name, qty, price: Number(price.toFixed(2)), unit, date, lastUpdated: date };
+        products.push(newP);
+      }
+      saveProducts(products);
+      productForm.reset();
+      pDate.value = todayStr();
+      renderProducts();
+      populateConsumoSelect();
+      updateSummary();
+    }
+
+    function renderProducts(){
+      const products = getProducts();
+      const q = globalSearch.value.trim().toLowerCase();
+      const tbody = productsTableBody;
+      tbody.innerHTML = '';
+      let grand = 0;
+      products.filter(p => p.name.toLowerCase().includes(q) || p.unit.toLowerCase().includes(q)).forEach(p => {
+        const sub = Number(p.qty) * Number(p.price);
+        grand += sub;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(p.name)}</td>
+          <td>${escapeHtml(p.unit)}</td>
+          <td>${p.qty}</td>
+          <td>Bs ${formatCurrency(p.price)}</td>
+          <td>Bs ${formatCurrency(sub)}</td>
+          <td>${p.lastUpdated || p.date}</td>
+          <td class="right">
+            <button class="small btn btn-ghost" data-id="${p.id}" onclick="prepareEditProduct('${p.id}')">Editar</button>
+            <button class="small btn btn-danger" data-id="${p.id}" onclick="deleteProduct('${p.id}')">Eliminar</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      grandTotalEl.innerText = 'Bs ' + formatCurrency(grand);
+      totalProducts.innerText = products.length;
+    }
+
+    window.deleteProduct = function(id){
+      if(!confirm('¿Eliminar este producto? Esto eliminará también sus consumos relacionados.')) return;
+      // remove product and remove consumos for that product
+      let products = getProducts();
+      products = products.filter(p => p.id !== id);
+      saveProducts(products);
+      // remove consumos linked
+      let consumos = getConsumos();
+      consumos = consumos.filter(c => c.productId !== id);
+      saveConsumos(consumos);
+      renderProducts(); renderConsumos(); renderExistencia(); updateSummary();
+    };
+
+    window.prepareEditProduct = function(id){
+      const products = getProducts();
+      const p = products.find(x => x.id === id);
+      if(!p) return alert('Producto no encontrado');
+      pName.value = p.name;
+      pQty.value = p.qty;
+      pPrice.value = p.price;
+      pUnit.value = p.unit;
+      pDate.value = todayStr();
+      // delete original entry; user will submit again (simple edit UX)
+      const filtered = products.filter(x => x.id !== id);
+      saveProducts(filtered);
+      renderProducts();
+      updateSummary();
+      window.scrollTo({top:0, behavior:'smooth'});
+    };
+
+    /*******************************
+     *  CONSUMOS (registro diario)
+     *******************************/
+    function populateConsumoSelect(){
+      const sel = consumoProduct;
+      const products = getProducts();
+      sel.innerHTML = '';
+      if(products.length === 0){
+        const opt = document.createElement('option'); opt.value = ''; opt.innerText = '--- Sin productos ---'; sel.appendChild(opt); return;
+      }
+      products.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.innerText = `${p.name} — ${p.qty} ${p.unit} (Bs ${formatCurrency(p.price)})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function handleAddConsumo(e){
+      e.preventDefault();
+      const productId = consumoProduct.value;
+      const qty = Number(consumoQty.value || 0);
+      const date = consumoDate.value || todayStr();
+      const note = consumoNote.value || '';
+      if(!productId){ alert('Seleccione un producto'); return; }
+      if(qty <= 0){ alert('Ingrese una cantidad válida'); return; }
+
+      const products = getProducts();
+      const prod = products.find(p => p.id === productId);
+      if(!prod){ alert('Producto no encontrado'); return; }
+      if(qty > prod.qty){ alert('No hay suficiente stock. Stock actual: ' + prod.qty); return; }
+
+      // create consumo
+      const consumos = getConsumos();
+      const newC = { id: uid(), productId, qty: Number(qty), date, note, productName: prod.name, unit: prod.unit, price: prod.price };
+      consumos.push(newC);
+      saveConsumos(consumos);
+
+      // decrease stock
+      prod.qty = Number(prod.qty) - Number(qty);
+      prod.lastUpdated = date;
+      saveProducts(products);
+
+      consumoForm.reset();
+      consumoDate.value = todayStr();
+      renderConsumos();
+      renderProducts();
+      renderExistencia();
+      populateConsumoSelect();
+      updateSummary();
+    }
+
+    function renderConsumos(){
+      const consumos = getConsumos();
+      const q = globalSearch.value.trim().toLowerCase();
+      const tbody = consumosTableBody;
+      tbody.innerHTML = '';
+      consumos.filter(c => (c.productName && c.productName.toLowerCase().includes(q)) || String(c.qty).includes(q) ).forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(c.productName)}</td>
+          <td>${c.qty} ${escapeHtml(c.unit || '')}</td>
+          <td>${c.date}</td>
+          <td>${escapeHtml(c.note || '')}</td>
+          <td class="right">
+            <button class="small btn btn-danger" onclick="deleteConsumo('${c.id}')">Revertir</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    window.deleteConsumo = function(id){
+      if(!confirm('¿Eliminar este registro de consumo? Esto restaurará el stock del producto.')) return;
+      let consumos = getConsumos();
+      const c = consumos.find(x => x.id === id);
+      if(!c) return alert('Consumo no encontrado');
+      // restore product qty
+      let products = getProducts();
+      const prod = products.find(p => p.id === c.productId);
+      if(prod){
+        prod.qty = Number(prod.qty) + Number(c.qty);
+        prod.lastUpdated = todayStr();
+        saveProducts(products);
+      }
+      // remove consumo
+      consumos = consumos.filter(x => x.id !== id);
+      saveConsumos(consumos);
+
+      renderConsumos(); renderProducts(); renderExistencia(); populateConsumoSelect(); updateSummary();
+    };
+
+    /*******************************
+     *  EXISTENCIA
+     *******************************/
+    function renderExistencia(){
+      const products = getProducts();
+      const q = globalSearch.value.trim().toLowerCase();
+      const tbody = existenciaTableBody;
+      tbody.innerHTML = '';
+      let grand = 0;
+      products.filter(p => p.name.toLowerCase().includes(q)).forEach(p => {
+        const value = Number(p.qty) * Number(p.price);
+        grand += value;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(p.name)}</td>
+          <td>${escapeHtml(p.unit)}</td>
+          <td>${p.qty}</td>
+          <td>Bs ${formatCurrency(p.price)}</td>
+          <td>Bs ${formatCurrency(value)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      // optionally show totals (append row)
+      const tfootRow = document.createElement('tr');
+      tfootRow.innerHTML = `<td colspan="4" class="right muted">Valor total stock:</td><td>Bs ${formatCurrency(grand)}</td>`;
+      tbody.appendChild(tfootRow);
+    }
+
+    /*******************************
+     *  REPORTES (agregado: consumos + ingresos)
+     *******************************/
+    function parseDateString(s){ const parts = s.split('-'); return new Date(parts[0], (parts[1]||1)-1, parts[2]||1); }
+
+    let lastReport = null;
+
+    function generateMonthlyReport(){
+      const monthVal = reportMonth.value;
+      if(!monthVal) return alert('Seleccione un mes (aaaa-mm)');
+      const [year,month] = monthVal.split('-').map(Number);
+      const products = getProducts();
+      const consumos = getConsumos();
+
+      const ingresos = products.filter(p => {
+        const d = parseDateString(p.date || p.lastUpdated || todayStr());
+        return d.getFullYear() === year && (d.getMonth()+1) === month;
+      });
+
+      const consumosSel = consumos.filter(c => {
+        const d = parseDateString(c.date);
+        return d.getFullYear() === year && (d.getMonth()+1) === month;
+      });
+
+      const totalIngresoValue = ingresos.reduce((s,x)=> s + (Number(x.qty) * Number(x.price)), 0);
+      const totalConsumoValue = consumosSel.reduce((s,x)=> s + (Number(x.qty) * Number(x.price)), 0);
+      const net = totalIngresoValue - totalConsumoValue;
+
+      reportCard.style.display = 'block';
+      reportContent.innerHTML = `
+        <div style="font-weight:800">${year} - ${String(month).padStart(2,'0')} (Reporte mensual)</div>
+        <div class="muted" style="margin-bottom:8px">Ingresos: ${ingresos.length} registros · Consumos: ${consumosSel.length} registros</div>
+        <div style="display:flex;gap:12px;margin-bottom:8px">
+          <div class="tile">Valor ingresos: <div style="font-weight:800">Bs ${formatCurrency(totalIngresoValue)}</div></div>
+          <div class="tile">Valor consumos: <div style="font-weight:800">Bs ${formatCurrency(totalConsumoValue)}</div></div>
+          <div class="tile">Neto: <div style="font-weight:800">Bs ${formatCurrency(net)}</div></div>
+        </div>
+
+        <div style="margin-top:8px">
+          <h4>Ingresos</h4>
+          <table style="width:100%"><thead><tr><th>Nombre</th><th>Cant.</th><th>Precio u.</th><th>Subtotal</th><th>Fecha</th></tr></thead>
+            <tbody>
+              ${ingresos.map(s => `<tr><td>${escapeHtml(s.name)}</td><td>${s.qty}</td><td>Bs ${formatCurrency(s.price)}</td><td>Bs ${formatCurrency(Number(s.qty)*Number(s.price))}</td><td>${s.date || s.lastUpdated}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:8px">
+          <h4>Consumos</h4>
+          <table style="width:100%"><thead><tr><th>Producto</th><th>Cant.</th><th>Precio u.</th><th>Subtotal</th><th>Fecha</th></tr></thead>
+            <tbody>
+              ${consumosSel.map(c => `<tr><td>${escapeHtml(c.productName)}</td><td>${c.qty}</td><td>Bs ${formatCurrency(c.price)}</td><td>Bs ${formatCurrency(Number(c.qty)*Number(c.price))}</td><td>${c.date}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      lastReport = { type:'monthly', year, month, ingresos, consumosSel };
+    }
+
+    function generateAnnualReport(){
+      let year = new Date().getFullYear();
+      if(reportMonth.value) year = parseInt(reportMonth.value.split('-')[0],10);
+      const products = getProducts();
+      const consumos = getConsumos();
+      const months = Array.from({length:12}, (_,i) => ({ month: i+1, ingresos:[], consumos:[], ingresoValue:0, consumoValue:0 }));
+
+      products.forEach(p => {
+        const d = parseDateString(p.date || p.lastUpdated);
+        if(d.getFullYear() === year){
+          const m = d.getMonth();
+          months[m].ingresos.push(p);
+          months[m].ingresoValue += Number(p.qty) * Number(p.price);
+        }
+      });
+      consumos.forEach(c => {
+        const d = parseDateString(c.date);
+        if(d.getFullYear() === year){
+          const m = d.getMonth();
+          months[m].consumos.push(c);
+          months[m].consumoValue += Number(c.qty) * Number(c.price);
+        }
+      });
+
+      reportCard.style.display = 'block';
+      reportContent.innerHTML = `
+        <div style="font-weight:800">${year} (Reporte anual)</div>
+        <div class="muted" style="margin-bottom:8px">Resumen por mes</div>
+        <div style="overflow:auto;margin-top:8px">
+          <table style="width:100%"><thead><tr><th>Mes</th><th>Ingreso (Bs)</th><th>Consumo (Bs)</th><th>Neto (Bs)</th><th>Registros</th></tr></thead>
+            <tbody>
+            ${months.map(m => `<tr>
+              <td>${String(m.month).padStart(2,'0')}</td>
+              <td>Bs ${formatCurrency(m.ingresoValue)}</td>
+              <td>Bs ${formatCurrency(m.consumoValue)}</td>
+              <td>Bs ${formatCurrency(m.ingresoValue - m.consumoValue)}</td>
+              <td>${m.ingresos.length + m.consumos.length}</td>
+            </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      lastReport = { type:'annual', year, months };
+    }
+
+    function exportReportCSV(){
+      if(!lastReport) return alert('Genere un reporte primero');
+      if(lastReport.type === 'monthly'){
+        const rows = [['Tipo','Nombre','Unidad','Cantidad','Precio unitario','Subtotal','Fecha']];
+        lastReport.ingresos.forEach(r => rows.push(['Ingreso', r.name, r.unit, r.qty, r.price, (r.qty*r.price), r.date || r.lastUpdated]));
+        lastReport.consumosSel.forEach(c => rows.push(['Consumo', c.productName, c.unit, c.qty, c.price, (c.qty*c.price), c.date]));
+        downloadCSV(rows, `reporte_mensual_${lastReport.year}_${String(lastReport.month).padStart(2,'0')}.csv`);
+      } else if(lastReport.type === 'annual'){
+        const rows = [['Mes','Ingreso_Bs','Consumo_Bs','Neto_Bs','Registros']];
+        lastReport.months.forEach(m => rows.push([m.month, m.ingresoValue, m.consumoValue, (m.ingresoValue - m.consumoValue), (m.ingresos.length + m.consumos.length)]));
+        downloadCSV(rows, `reporte_anual_${lastReport.year}.csv`);
+      }
+    }
+
+    /*******************************
+     *  EXPORTS & HELPERS
+     *******************************/
+    function exportProductsCSV(){
+      const prods = getProducts();
+      if(prods.length === 0) return alert('No hay productos para exportar');
+      const rows = [['ID','Nombre','Unidad','Cantidad','Precio unitario','Fecha','Última actualización']];
+      prods.forEach(p => rows.push([p.id, p.name, p.unit, p.qty, p.price, p.date || '', p.lastUpdated || '']));
+      downloadCSV(rows, 'productos_export.csv');
+    }
+
+    function exportConsumosCSV(){
+      const consumos = getConsumos();
+      if(consumos.length === 0) return alert('No hay consumos para exportar');
+      const rows = [['ID','Producto','Cantidad','Precio u.','Subtotal','Fecha','Nota']];
+      consumos.forEach(c => rows.push([c.id, c.productName, c.qty, c.price, Number(c.qty)*Number(c.price), c.date, c.note]));
+      downloadCSV(rows, 'consumos_export.csv');
+    }
+
+    function downloadCSV(rows, filename){
+      const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 2000);
+    }
+
+    function escapeHtml(s){
+      if(!s && s!==0) return '';
+      return String(s).replace(/[&<>"'`=\/]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#47;','=':'&#61;','`':'&#96;'}[c]; });
+    }
+
+    function updateSummary(){
+      const products = getProducts();
+      const consumos = getConsumos();
+      let totalValue = 0;
+      products.forEach(p => { totalValue += Number(p.qty) * Number(p.price); });
+      ui_total_value.innerText = formatCurrency(totalValue);
+      ui_total_count.innerText = products.length;
+      totalProducts.innerText = products.length;
+    }
+
+    function clearAllData(){
+      if(!confirm('Eliminará todos los productos y consumos (no los usuarios). ¿Continuar?')) return;
+      localStorage.removeItem(KEY_PRODUCTS);
+      localStorage.removeItem(KEY_CONSUMOS);
+      renderProducts(); renderConsumos(); renderExistencia(); updateSummary();
+      alert('Todos los productos y consumos eliminados');
+    }
+
+    /*******************************
+     *  CONVERSOR
+     *******************************/
+    function handleConvert(){
+      const v = Number(convValue.value);
+      if(isNaN(v)){ alert('Ingrese un valor numérico'); return; }
+      const from = convFrom.value, to = convTo.value;
+      // convert everything using kg as base: kg
+      const toKg = {
+        kg: 1,
+        g: v => v / 1000,
+        lb: v => v * 0.45359237,
+        quintal: v => v * 100
+      };
+      const fromKg = {
+        kg: v => v,
+        g: v => v * 1000,
+        lb: v => v / 0.45359237,
+        quintal: v => v / 100
+      };
+      // convert input 'v' from 'from' to kg
+      let inKg = (from === 'kg') ? v : (from === 'g' ? v/1000 : (from === 'lb' ? v*0.45359237 : (from === 'quintal' ? v*100 : v)));
+      // convert kg to 'to'
+      let out;
+      if(to === 'kg') out = inKg;
+      else if(to === 'g') out = inKg * 1000;
+      else if(to === 'lb') out = inKg / 0.45359237;
+      else if(to === 'quintal') out = inKg / 100;
+      convResult.innerText = `${v} ${from} = ${Number(out.toFixed(4))} ${to}`;
+    }
+
+    /*******************************
+     *  PANEL SWITCH & UI HELPERS
+     *******************************/
+    function showPanel(panelId){
+      // mark active menu
+      document.querySelectorAll('.menu button').forEach(b=>b.classList.remove('active'));
+      if(panelId === 'panel_add') document.getElementById('menu_add').classList.add('active');
+      if(panelId === 'panel_consumo') document.getElementById('menu_consumo').classList.add('active');
+      if(panelId === 'panel_existencia') document.getElementById('menu_existencia').classList.add('active');
+      if(panelId === 'panel_reportes') document.getElementById('menu_reportes').classList.add('active');
+      if(panelId === 'panel_calc') document.getElementById('menu_calc').classList.add('active');
+
+      // hide all sections in left column and right calc
+      document.querySelectorAll('.section').forEach(sec => sec.classList.add('hide'));
+      // show requested
+      if(panelId === 'panel_add') { byId('panel_add').classList.remove('hide'); byId('panel_table').classList.remove('hide'); }
+      else if(panelId === 'panel_consumo') { byId('panel_consumo').classList.remove('hide'); byId('panel_table').classList.remove('hide'); }
+      else if(panelId === 'panel_existencia') { byId('panel_existencia').classList.remove('hide'); }
+      else if(panelId === 'panel_reportes') { reportCard.style.display = 'block'; }
+      else if(panelId === 'panel_calc') { byId('panel_calc').classList.remove('hide'); }
+      // ensure side right panels visible
+      byId('panel_table').classList.remove('hide');
+      // populate selects
+      populateConsumoSelect();
+      renderProducts(); renderConsumos(); renderExistencia();
+    }
+
+    /*******************************
+     *  START
+     *******************************/
+    init();
+    populateConsumoSelect();
+
+    // Expose debug functions
+    window._getProducts = getProducts;
+    window._getConsumos = getConsumos;
+    window._getUsers = getUsers;
+  </script>
+</body>
+</html>
